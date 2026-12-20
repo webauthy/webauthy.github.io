@@ -2,35 +2,62 @@
     // Dependencies: localforage, UIItem, getTotpCodeAtNow, isEmptyObj, isFunction, encrypt, URLize
     
     var ItemsStorage = {
-        storageKey: 'OTPEntities', 
+        storageKey: 'OTPEntitiesV2', 
+        storageKeyOld: 'OTPEntities',
         secret: null,
+        migrateOldStorage: function (alwaysFunc){
+            this.setSecret();
+            if (!this.secret) return alwaysFunc && alwaysFunc();
+             
+            var self = this;
+            localforage.getItem(this.storageKeyOld, function (err, data){
+                if (err) return alwaysFunc && alwaysFunc();
+                if (data && typeof(data) == 'string') {
+                    var rawdata = decrypt(self.secret, data);
+                    // overwrite old id with new id
+                    for (var id in rawdata) {
+                        if (!rawdata.hasOwnProperty(id)) {
+                            continue;
+                        }
+                        var OTPEntity = rawdata[id];
+                        OTPEntity.id = genOTPEntityId(OTPEntity);
+                        delete rawdata[id];
+                        rawdata[OTPEntity.id] = OTPEntity;
+                    }
+                    localforage.setItem(self.storageKey, rawdata).then(function (){
+                        localforage.removeItem(self.storageKeyOld);
+                        alwaysFunc && alwaysFunc();
+                    }).catch(function (err){
+                        alwaysFunc && alwaysFunc();
+                    });
+                } else {
+                    return alwaysFunc && alwaysFunc();
+                }
+            });
+        },
         setSecret: function (){
             if (!this.secret) {
                 var fingerprint = getBrowserFingerprint({loose: 1});
                 this.secret = fingerprint ? fingerprint.toString('16').substring(0,8) : null; // key length must be 4/6/8 for sjcl.aes
             }
         },
-        store: function (obj){
-            this.setSecret();
-            var storeData = this.secret ? encrypt(this.secret, obj) : obj;
+        store: function (objs){
+            var storeData = objs;
             localforage.setItem(this.storageKey, storeData); // https://localforage.github.io/localForage/
             return true;
         },
         restore: function (callback){
-            this.setSecret();
             var self = this;
-            return localforage.getItem(this.storageKey, function (err, data){
-                if (err) {
-                    alert(err);
-                } else {
-                    if (data && typeof(data) == 'string' && self.secret) {
-                        data = decrypt(self.secret, data)
+            this.migrateOldStorage(function (){
+                localforage.getItem(self.storageKey, function (err, data){
+                    if (err) {
+                        alert(err);
+                    } else {
+                        isFunction(callback) && callback(data);
                     }
-                    isFunction(callback) && callback(data);
-                }
+                }); 
             });
         }
-        
     };
     
     var ItemsManager = {
@@ -135,7 +162,20 @@
                 this.getUIItem(id).toggleVisible();
             }
         },
-        
+        similar: function (_OTPEntity){
+            for (var id in this.OTPEntities) {
+                if (!this.OTPEntities.hasOwnProperty(id)) {
+                    continue;
+                }
+                var OTPEntity = this.OTPEntities[id];
+                if (OTPEntity.schema.toLowerCase() == _OTPEntity.schema.toLowerCase()
+                     && OTPEntity.issuer.toLowerCase() == _OTPEntity.issuer.toLowerCase()
+                     && OTPEntity.account.toLowerCase() == _OTPEntity.account.toLowerCase()) {
+                    return OTPEntity;
+                }
+            }
+            return null;
+        },
         has: function (id){
             return id in this.OTPEntities;
         },

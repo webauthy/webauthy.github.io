@@ -97,7 +97,9 @@ function onDecodeComplete(content, closeScanner){
         var uiitem = handleOtpAuthUrl(content);
         if (uiitem) {
             showToast($t('item_added'));
-            uiitem.flashBorder();
+            setTimeout(function () {
+                uiitem.flashBorder();
+            }, 0);
         }
     }
 }
@@ -105,11 +107,14 @@ function onDecodeComplete(content, closeScanner){
 function handleOtpAuthUrl(url){
     try {
         var OTPEntity = parseOtpAuthUri(url);
-        if (ItemsManager.has(OTPEntity.id)) {
-            ItemsManager.updateSecret(OTPEntity);
-        } else {
-            ItemsManager.showOTPCode(OTPEntity);
+        
+        var similarEntity = ItemsManager.similar(OTPEntity);
+        if (similarEntity) {
+            if (confirm($t('item_exists_overwrite'))) {
+                ItemsManager.remove(similarEntity.id);
+            }
         }
+        ItemsManager.showOTPCode(OTPEntity, true);
         return ItemsManager.getUIItem(OTPEntity.id);
     } catch (e) {
         console.log(e.message);

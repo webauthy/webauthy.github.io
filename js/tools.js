@@ -231,8 +231,19 @@ function parseOtpAuthUri(uri){
         'period' : uriObj['searchParams'].get('period') || 30, // default is 30s
         'counter': uriObj['searchParams'].get('counter') || '' // If it is hotp, counter is required.
     }; 
-    OTPEntity.id = (OTPEntity.schema + '/' + OTPEntity.issuer + ':' + OTPEntity.account).toLowerCase();
+    // OTPEntity.id = (OTPEntity.schema + '/' + OTPEntity.issuer + ':' + OTPEntity.account).toLowerCase();
+    OTPEntity.id = genOTPEntityId(OTPEntity);
     return OTPEntity;
+}
+
+function genOTPEntityId(OTPEntity){
+    var time = new Date().getTime();
+    return [
+        OTPEntity.schema, 
+        OTPEntity.issuer, 
+        OTPEntity.account,
+        time
+    ].join('&');
 }
 
 function testOtpAuthUri(uri){
