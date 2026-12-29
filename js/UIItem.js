@@ -26,9 +26,11 @@
         var ele = document.createElement('div');
         ele.className = 'item';
         ele.innerHTML = '<div class="code"></div><div class="issuer"></div>\
-        <a class="btn qrcode-sharing" href="javascript:shareAsQRcode(\''+this.id+'\');"></a>\
-        <a class="btn eye-btn eye-off" href="javascript:toggleVisible(\''+this.id+'\');"></a>\
-        <a href="javascript:removeItem(\''+this.id+'\');" class="btn del-btn"></a>';
+        <a aria-label="Share as QR Code" class="btn qrcode-sharing" href="javascript:shareAsQRcode(\''+this.id+'\');"></a>\
+        <a aria-label="Toggle Visibility" class="btn eye-btn eye-off" href="javascript:toggleVisible(\''+this.id+'\');"></a>\
+        <a aria-label="Remove Item" href="javascript:removeItem(\''+this.id+'\');" class="btn del-btn"></a>\
+        <a aria-label="Send MFA Code" class="btn send-btn" href="javascript:sendMFACode(\''+this.id+'\');"></a>\
+        ';
         rootEle.appendChild(ele);
         ele = null;
         ele = document.createElement('div');

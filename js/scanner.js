@@ -85,7 +85,11 @@
         },
         onSuccess: function (data){
             //console.log(data);
-            onDecodeComplete(data); // app.js
+            if (data.toString().indexOf('http') === 0 || data.toString().indexOf('https') === 0) {
+                location.href = data;
+            } else {
+                onDecodeComplete(data); // app.js
+            }
             //$Id('qrcodeResult').innerHTML = data;
             //$Id('capturedImage').src = this.canvasElement.toDataURL();
         },

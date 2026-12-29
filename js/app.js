@@ -1,3 +1,5 @@
+var apiUrl = 'https://api2.webauthy.top';
+
 var UIInterface = {
     _callFuncCatchError: function (func){
         try {
@@ -40,6 +42,32 @@ var UIInterface = {
                 otp.raw = 'otpauth://'+otp.schema+'/' + encodedIssuer + ':' + encodedAccount + '?secret=' + otp.secret + '&issuer=' + encodedIssuer + '&algorithm=' + otp.algorithm + '&digits=' + otp.digits + '&period=' + otp.period;
             }
             QRCodeDialog.show(otp.raw, label);
+        });
+    },
+    sendMFACode: function (id) {
+        this._callFuncCatchError(function(){
+            var ticket = getTicketFromUrl(location.href);
+            if (!ticket) {
+                return;
+            }
+            var uiitem = ItemsManager.getUIItem(id);
+            if (!uiitem) {
+                console.log('No OTP entity found for id:', id);
+                return;
+            }
+            var code = uiitem.data.code;
+            var createdAt = uiitem.data.ts;
+            postCode(ticket, code, createdAt).then(function (response){
+                console.log('Code posted successfully:', response);
+                alert($t('sent_code'));
+            }).catch(function (error){
+                console.log('Error posting code:', error);
+                if (error.message === 'Request timed out') {
+                    alert($t('connect_timeout'));
+                } else {
+                    alert($t('sent_failed_try_again'));
+                }
+            });
         });
     },
     backup: function (){
@@ -85,6 +113,10 @@ function toggleVisible(id){
 
 function shareAsQRcode(id){
     UIInterface.shareAsQRcode(id);
+}
+
+function sendMFACode(id){
+    UIInterface.sendMFACode(id);
 }
 
 function onDecodeComplete(content, closeScanner){
@@ -239,3 +271,28 @@ function swRegister(){
 }
 
 swRegister();
+
+function postCode(ticket, code, createdAt){
+    return new Promise(function (resolve, reject){
+        var xhr = new XMLHttpRequest();
+        var url = apiUrl + '?cmd=putCode&ticket=' + encodeURIComponent(ticket) + '&createdAt=' + createdAt + '&code=' + code;
+        xhr.open('GET', url, true);
+        xhr.timeout = 10000;
+        xhr.ontimeout = function () {
+            reject(new Error('Request timed out'));
+        }
+        xhr.onload = function () {
+            if (xhr.status === 200) {
+                var response = JSON.parse(xhr.responseText);
+                if (response && response.success) {
+                    resolve(response);
+                } else {
+                    reject(new Error(xhr.responseText || 'Failed to post code'));
+                }
+            } else {
+                reject(new Error('Failed to post code'));
+            }
+        };
+        xhr.send();
+    });
+}
