@@ -31,12 +31,21 @@ var INITIAL_RESOURCES_TO_CACHE = [
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE_NAME);
-        cache.addAll(INITIAL_RESOURCES_TO_CACHE);
+        await cache.addAll(INITIAL_RESOURCES_TO_CACHE);
     })());
 });
 
 // On fetch events, do a network-first approach, so we can more easily work on the app for the time being.
 self.addEventListener('fetch', event => {
+    const requestUrl = new URL(event.request.url);
+
+    // API-style and cross-origin requests must bypass the cache.
+    if (event.request.method !== 'GET' ||
+        requestUrl.origin !== self.location.origin ||
+        event.request.destination === '') {
+        return;
+    }
+
     event.respondWith((async () => {
         const cache = await caches.open(CACHE_NAME);
 
@@ -44,24 +53,23 @@ self.addEventListener('fetch', event => {
             const fetchResponse = await fetch(event.request);
             if (fetchResponse.status === 200) {
                 // Save the new resource in the cache (responses are streams, so we need to clone in order to use it here).
-                cache.put(event.request, fetchResponse.clone());
+                await cache.put(event.request, fetchResponse.clone());
             }
 
-            // And return it.
             return fetchResponse;
-        } finally {
-            // Fetching didn't work let's go to the cache.
+        } catch (error) {
+            // Fetching didn't work; use the cache instead.
             const cachedResponse = await cache.match(event.request);
             if (cachedResponse !== undefined) {
-                // Cache hit, let's send the cached resource.
                 return cachedResponse;
-            } else {
-                // Nothing in cache, let's go to the error page.
-                if (event.request.mode === 'navigate') {
-                    var errorResponse = await cache.match('error.html');
-                    return errorResponse;
-                }
             }
+
+            // Nothing in cache, so show the error page for navigations.
+            if (event.request.mode === 'navigate') {
+                return await cache.match('error.html');
+            }
+
+            throw error;
         }
     })());
 });
